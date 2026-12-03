@@ -83,6 +83,47 @@ const MODES = [
 			return { kind: "type", items: [...set].map((w) => ({ html: `<span class="w">${w}</span>`, prompt: "", ans: [w], ph: ["word"] })) };
 		}
 	},
+	{
+		id: "mixed", t: "Training", i: "shuffle", c: "#ec4899", max: 50, def: 20,
+		gen: (n) => {
+			const types = ["cards", "images", "names", "intl", "numbers", "words"];
+			const seen = new Map(types.map((id) => [id, new Set()]));
+			const items = [];
+			while (items.length < n) {
+				const type = types[rnd(types.length)];
+				const mode = MODES.find((m) => m.id === type);
+				let generated;
+				if (type === "numbers") generated = mode.gen(2);
+				else generated = mode.gen(1);
+				const source = generated.items[0];
+				const key = type === "numbers" ? source.ans?.[0]
+					: type === "cards" || type === "images" ? source.html
+						: norm(source.ans?.[0] || source.html);
+				if (seen.get(type).has(key)) continue;
+				seen.get(type).add(key);
+				items.push({
+					type,
+					html: source.html,
+					kind: generated.kind,
+					prompt: source.prompt,
+					ans: source.ans,
+					ph: source.ph,
+					num: source.num,
+					id: source.id,
+					pool: generated.pool,
+				});
+			}
+			const imageItems = items.filter((it) => it.type === "images");
+			if (imageItems.length) {
+				const imagePool = shuffle(imageItems).map((it) => ({ id: it.id, pid: it.id, html: it.html }));
+				imageItems.forEach((it) => {
+					it.pool = imagePool;
+					it.id = imagePool.findIndex((p) => p.html === it.html);
+				});
+			}
+			return { kind: "mixed", items };
+		}
+	},
 ];
 
 const DESC = {
@@ -92,9 +133,10 @@ const DESC = {
 	intl: "Memorize international names.",
 	numbers: "Memorize random digits shown in pairs.",
 	words: "Memorize random words.",
+	mixed: "Create associations between randomly changing cards, images, names, digits, and words.",
 };
-const UNIT = { cards: "Cards", images: "Images", names: "Names", intl: "Names", numbers: "Digits", words: "Words" };
-const DEFAULT_TIMES = { prep: 10, mem: 90, rec: 60 };
+const UNIT = { cards: "Cards", images: "Images", names: "Names", intl: "Names", numbers: "Digits", words: "Words", mixed: "Items" };
+const DEFAULT_TIMES = { prep: 10, mem: 90, rec: 60, interval: 10 };
 const clampInt = (v, min, max, d) => {
 	const n = parseInt(v);
 	return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : d;
@@ -106,6 +148,7 @@ function getSettings(m) {
 		prep: clampInt(s.prep, 0, 3600, DEFAULT_TIMES.prep),
 		mem: clampInt(s.mem, 0, 3600, DEFAULT_TIMES.mem),
 		rec: clampInt(s.rec, 0, 3600, DEFAULT_TIMES.rec),
+		interval: clampInt(s.interval, 1, 3600, DEFAULT_TIMES.interval),
 	};
 }
 const TIME_FIELDS = [
@@ -115,7 +158,7 @@ const TIME_FIELDS = [
 ];
 
 function renderMenu() {
-	$("#menu").innerHTML = MODES.map((m) => `<button class="tile" style="--c:${m.c}" data-id="${m.id}"><span class="ico"><span class="wm"><i data-lucide="${m.i}"></i></span><i data-lucide="${m.i}"></i></span><b>${m.t}</b><small>${DESC[m.id]}</small>${recFoot(m.id)}</button>`).join("");
+	$("#menu").innerHTML = MODES.map((m) => `<button class="tile" style="--c:${m.c}" data-id="${m.id}"><span class="ico"><span class="wm"><i data-lucide="${m.i}"></i></span><i data-lucide="${m.i}"></i></span><b>${m.t}</b><small>${DESC[m.id]}</small>${m.id === "mixed" ? "" : recFoot(m.id)}</button>`).join("");
 	icons();
 }
 $("#menu").onclick = (e) => { const b = e.target.closest(".tile"); if (b) openSetup(MODES.find((m) => m.id === b.dataset.id)); };
@@ -130,7 +173,7 @@ function showView(v) {
 
 const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-const REC_UNIT = { cards: ["card", "cards"], images: ["image", "images"], names: ["name", "names"], intl: ["name", "names"], numbers: ["digit", "digits"], words: ["word", "words"] };
+const REC_UNIT = { cards: ["card", "cards"], images: ["image", "images"], names: ["name", "names"], intl: ["name", "names"], numbers: ["digit", "digits"], words: ["word", "words"], mixed: ["item", "items"] };
 const dur = (s) => (s < 60 ? `${s} sec` : fmt(s));
 const getRecord = (id) => {
 	const r = load("mt_record_" + id, null);
@@ -159,11 +202,16 @@ function openSetup(m) {
 	const count = st.n;
 	const el = $("#setup");
 	el.innerHTML = `<div class="panel setup" style="--c:${m.c}">
-		<div class="hero"><span class="ico"><i data-lucide="${m.i}"></i></span><div><h2>${m.t}</h2><p>${DESC[m.id]}</p>${recChip(m.id)}</div></div>
-		<div class="srow"><div><b>${UNIT[m.id]} to memorize</b><small>Up to ${m.max}${m.id === "numbers" ? ", shown in pairs" : ""}</small></div>
-			${ctl('id="n"', count, 1, 1, m.max)}</div>
-		${TIME_FIELDS.map(([k, l, h]) => `<div class="srow"><div><b>${l}</b><small>${h}</small></div>
-			${ctl(`data-t="${k}"`, st[k], STEP[k], 0, 3600, "seconds")}</div>`).join("")}
+		<div class="hero"><span class="ico"><i data-lucide="${m.i}"></i></span><div><h2>${m.t}</h2><p>${DESC[m.id]}</p>${m.id === "mixed" ? "" : recChip(m.id)}</div></div>
+		${m.id === "mixed"
+			? `<div class="srow"><div><b>Preparation time</b><small>Rest before the first item</small></div>
+				${ctl('data-t="prep"', st.prep, STEP.prep, 0, 3600, "seconds")}</div>
+				<div class="srow"><div><b>Item interval</b><small>Time each item stays on screen</small></div>
+				${ctl('data-t="interval"', st.interval, 1, 1, 3600, "seconds")}</div>`
+			: `<div class="srow"><div><b>${UNIT[m.id]} to memorize</b><small>Up to ${m.max}${m.id === "numbers" ? ", shown in pairs" : ""}</small></div>
+				${ctl('id="n"', count, 1, 1, m.max)}</div>
+				${TIME_FIELDS.map(([k, l, h]) => `<div class="srow"><div><b>${l}</b><small>${h}</small></div>
+				${ctl(`data-t="${k}"`, st[k], STEP[k], 0, 3600, "seconds")}</div>`).join("")}`}
 		<div class="flow" id="flow"></div>
 		<div class="row-btns"><button class="btn main" id="go">Start</button><button class="btn" id="back">Back</button></div>
 	</div>`;
@@ -176,7 +224,10 @@ function openSetup(m) {
 	};
 	const flow = () => {
 		const t = read(), f = (s) => (s ? fmt(s) : "no limit");
-		$("#flow").innerHTML = [["Preparation", f(t.prep).replace("no limit", "skipped")], ["Memorization", f(t.mem)], ["Preparation", f(t.prep).replace("no limit", "skipped")], ["Recall", f(t.rec)]]
+		const items = [["Preparation", f(t.prep).replace("no limit", "skipped")]];
+		if (m.id === "mixed") items.push(["Item interval", `${t.interval || DEFAULT_TIMES.interval} sec`]);
+		else items.push(["Memorization", f(t.mem)], ["Preparation", f(t.prep).replace("no limit", "skipped")], ["Recall", f(t.rec)]);
+		$("#flow").innerHTML = items
 			.map(([l, v], i) => `${i ? "<i>›</i>" : ""}<span>${l} <b>${v}</b></span>`).join("");
 	};
 	flow();
@@ -197,7 +248,7 @@ function openSetup(m) {
 	};
 	$("#back").onclick = () => showView("menu");
 	const go = () => {
-		const n = Math.max(1, Math.min(m.max, parseInt($("#n").value) || m.def));
+		const n = m.id === "mixed" ? m.def : Math.max(1, Math.min(m.max, parseInt($("#n").value) || m.def));
 		const times = read();
 		save("mt_settings_" + m.id, { n, ...times });
 		start(m, n, times);
@@ -224,7 +275,7 @@ function preload(d) {
 }
 
 function start(m, n, times) {
-	G = { m, n, times, data: m.gen(n), timer: null, idx: 0, stage: "", memStart: 0, memTime: 0 };
+	G = { m, n, times, data: m.gen(n), timer: null, itemTimer: null, idx: 0, stage: "", memStart: 0, memTime: 0 };
 	preload(G.data);
 	showView("play");
 	phase(0);
@@ -238,6 +289,7 @@ function step(d) {
 
 document.addEventListener("keydown", (e) => {
 	if (!G || G.stage !== "mem") return;
+	if (G.m.id === "mixed") return;
 	if (e.key === "ArrowRight") step(1);
 	if (e.key === "ArrowLeft") step(-1);
 });
@@ -266,41 +318,78 @@ function drawViewer() {
 	if (all.offsetParent && on) all.scrollTop = on.offsetTop - all.clientHeight / 2 + on.offsetHeight / 2;
 }
 
+function drawMixedViewer() {
+	const it = G.data.items[G.idx];
+	$("#body").innerHTML = `<div class="mixed-viewer">
+		<div class="mixed-current ${it.type}">${it.html}</div>
+	</div>`;
+	icons();
+}
+
+function finishMixed() {
+	clearInterval(G.timer);
+	clearInterval(G.itemTimer);
+	G.stage = "";
+	const m = G.m;
+	$("#play").innerHTML = `<div class="panel run mixed-run" style="--c:${m.c}">
+		<div class="mixed-complete">
+			<span class="ico"><i data-lucide="${m.i}"></i></span>
+			<h2>Training finished</h2>
+			<p>Ready to create another association chain?</p>
+			<div class="row-btns"><button class="btn main" id="again">Train again</button><button class="btn" id="menu-btn">Menu</button></div>
+		</div>
+	</div>`;
+	icons();
+	$("#again").onclick = () => openSetup(m);
+	$("#menu-btn").onclick = () => showView("menu");
+}
+
 function phase(k) {
 	clearInterval(G.timer);
+	clearInterval(G.itemTimer);
 	if (G.stage === "mem" && G.memStart) {
 		G.memTime = Math.max(1, Math.round((Date.now() - G.memStart) / 1000));
 		G.memStart = 0;
 	}
 	G.stage = "";
 	if (k === 4) { collect(); return results(); }
-	const p = PHASES[k], sec = G.times[p.k], m = G.m;
+	const p = PHASES[k], m = G.m;
+	const sec = m.id === "mixed" && p.k === "mem" ? 0 : G.times[p.k];
 	if (sec <= 0 && p.k === "prep") return phase(k + 1);
 
-	$("#play").innerHTML = `<div class="panel run" style="--c:${m.c}">
-		<div class="bar"><b class="ttl">${m.t}</b><span class="tl">${p.label} <span class="t" id="tm">${sec ? fmt(sec) : "∞"}</span></span>
-		<button class="btn main" id="skip">${p.skip}</button></div>
-		<div id="body">${p.k === "prep" ? `<div class="big">${k === 0 ? "Memorization starts soon" : "Recall starts soon"}</div>` : ""}</div></div>`;
-	$("#skip").onclick = () => phase(k + 1);
+	$("#play").innerHTML = `<div class="panel run${m.id === "mixed" ? " mixed-run" : ""}" style="--c:${m.c}">
+		<div class="bar"><b class="ttl">${m.t}</b><span class="tl">${m.id === "mixed" ? (k === 0 ? "Starts in" : "Training continues") : p.label} ${m.id === "mixed" && k === 1 ? "" : `<span class="t" id="tm">${sec ? fmt(sec) : "∞"}</span>`}</span>
+		<button class="btn main" id="skip">${m.id === "mixed" && k === 1 ? "Finish" : p.skip}</button></div>
+		<div id="body">${p.k === "prep" ? `<div class="big">${m.id === "mixed" ? "Training starts soon" : k === 0 ? "Memorization starts soon" : "Recall starts soon"}</div>` : ""}</div></div>`;
+	$("#skip").onclick = () => m.id === "mixed" && p.k === "mem" ? finishMixed() : phase(k + 1);
 	const body = $("#body");
 	if (p.k === "mem") {
 		G.idx = 0;
 		G.stage = "mem";
 		G.memStart = Date.now();
-		drawViewer();
-		body.onclick = (e) => {
-			const b = e.target.closest("[data-j],[data-a]");
-			if (!b) return;
-			if (b.dataset.j) { G.idx = +b.dataset.j; drawViewer(); }
-			else if (b.dataset.a === "first") { G.idx = 0; drawViewer(); }
-			else step(+b.dataset.a);
-		};
-		let sx = 0, sy = 0;
-		body.ontouchstart = (e) => { sx = e.changedTouches[0].clientX; sy = e.changedTouches[0].clientY; };
-		body.ontouchend = (e) => {
-			const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
-			if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1);
-		};
+		if (G.m.id === "mixed") {
+			drawMixedViewer();
+			const interval = G.times.interval || DEFAULT_TIMES.interval;
+			G.itemTimer = setInterval(() => {
+				G.idx = (G.idx + 1) % G.data.items.length;
+				drawMixedViewer();
+			}, interval * 1000);
+		} else {
+			drawViewer();
+			body.onclick = (e) => {
+				const b = e.target.closest("[data-j],[data-a]");
+				if (!b) return;
+				if (b.dataset.j) { G.idx = +b.dataset.j; drawViewer(); }
+				else if (b.dataset.a === "first") { G.idx = 0; drawViewer(); }
+				else step(+b.dataset.a);
+			};
+			let sx = 0, sy = 0;
+			body.ontouchstart = (e) => { sx = e.changedTouches[0].clientX; sy = e.changedTouches[0].clientY; };
+			body.ontouchend = (e) => {
+				const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+				if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1);
+			};
+		}
 	}
 	if (p.k === "rec") drawRecall();
 	if (sec > 0) {
@@ -315,7 +404,45 @@ function phase(k) {
 
 function drawRecall() {
 	const d = G.data, body = $("#body");
-	if (d.kind === "pick") {
+	if (d.kind === "mixed") {
+		if (!G.mixedPick) G.mixedPick = d.items.map(() => null);
+		body.innerHTML = d.items.map((it, i) => {
+			if (it.kind === "pick") {
+				const pool = it.pool;
+				const answer = G.mixedPick[i];
+				return `<div class="mixed-rrow"><div class="mixed-index">${i + 1} <b>${it.type === "intl" ? "International name" : it.type}</b></div><div class="mixed-answer">
+					<button class="slot mixed-slot ${answer != null ? "filled" : ""}" data-mixed-slot="${i}">${answer != null ? pool[answer].html : "Choose"}</button>
+					<div class="palette mixed-palette">${pool.map((p, j) => `<button class="pal ${answer === j ? "selected" : ""}" data-mixed-pick="${i}" data-mixed-value="${j}">${p.html}</button>`).join("")}</div>
+				</div></div>`;
+			}
+			const inputs = it.ans.map((_, j) => `<input data-i="${i}" data-j="${j}" placeholder="${it.ph[j]}" autocomplete="off" autocapitalize="off" ${it.num ? `inputmode="numeric" pattern="[0-9]*" enterkeyhint="next" maxlength="${it.num}"` : ""} />`).join("");
+			return `<div class="mixed-rrow"><div class="mixed-index">${i + 1} <b>${it.type === "intl" ? "International name" : it.type}</b></div><div class="inp">${inputs}</div></div>`;
+		}).join("");
+		body.onclick = (e) => {
+			const slot = e.target.closest("[data-mixed-slot]");
+			const pick = e.target.closest("[data-mixed-pick]");
+			if (slot) G.mixedPick[+slot.dataset.mixedSlot] = null;
+			else if (pick) G.mixedPick[+pick.dataset.mixedPick] = +pick.dataset.mixedValue;
+			else return;
+			drawRecall();
+		};
+		body.onkeydown = (e) => {
+			const all = [...body.querySelectorAll("input")], k = all.indexOf(e.target);
+			if (e.key === "Enter") all[k + 1]?.focus();
+			if (e.key === "Backspace" && !e.target.value) all[k - 1]?.focus();
+		};
+		body.oninput = (e) => {
+			const t = e.target;
+			if (!(t.maxLength > 0)) return;
+			t.value = t.value.replace(/\D/g, "");
+			if (t.value.length >= t.maxLength) {
+				const all = [...body.querySelectorAll("input")];
+				all[all.indexOf(t) + 1]?.focus();
+			}
+		};
+		body.querySelector("input")?.focus();
+		icons();
+	} else if (d.kind === "pick") {
 		if (!G.pick) G.pick = { ans: Array(d.items.length).fill(null), act: 0 };
 		const { ans, act } = G.pick;
 		body.innerHTML = `<div class="slots ${G.m.id}">${d.items.map((_, i) =>
@@ -355,6 +482,10 @@ function drawRecall() {
 }
 
 function collect() {
+	if (G.data.kind === "mixed") {
+		G.typed = G.data.items.map((_, i) => [...document.querySelectorAll(`#body input[data-i="${i}"]`)].map((x) => x.value.trim()));
+		return;
+	}
 	if (G.data.kind !== "type") return;
 	G.typed = G.data.items.map((_, i) => [...document.querySelectorAll(`#body input[data-i="${i}"]`)].map((x) => x.value.trim()));
 }
@@ -362,7 +493,31 @@ function collect() {
 function results() {
 	const { m, data: d } = G;
 	let good, total = d.items.length, list, oks;
-	if (d.kind === "pick") {
+	if (d.kind === "mixed") {
+		const rows = d.items.map((it, i) => {
+			let ok;
+			let mine;
+			if (it.kind === "pick") {
+				const a = G.mixedPick?.[i];
+				ok = a != null && a === it.id;
+				mine = a != null ? it.pool[a].html : '<span class="empty">—</span>';
+			} else {
+				const a = G.typed?.[i] || [];
+				ok = it.ans.every((x, j) => norm(x) === norm(a[j] || ""));
+				mine = a.filter(Boolean).join(" ") || "—";
+			}
+			return {
+				ok,
+				h: `<div class="mixed-result ${it.kind === "pick" ? "pick" : ""} ${it.type}">
+					<div class="mixed-index">${i + 1} <b>${it.type === "intl" ? "International name" : it.type}</b></div>
+					<div class="mixed-answer ${ok ? "ok" : "bad"}">${mine}${ok ? "" : it.kind === "pick" ? `<div class="correct">${it.html}</div>` : ` <small>correct: ${it.ans.join(" ")}</small>`}</div>
+				</div>`
+			};
+		});
+		oks = rows.map((r) => r.ok);
+		good = oks.filter(Boolean).length;
+		list = `<div class="mixed-results">${rows.map((r) => r.h).join("")}</div>`;
+	} else if (d.kind === "pick") {
 		const cells = d.items.map((it, i) => {
 			const a = G.pick?.ans[i], ok = a === it.id;
 			const mine = a != null ? d.pool[a].html : '<span class="empty">—</span>';
