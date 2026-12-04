@@ -1,0 +1,108 @@
+.viewer.life {
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-areas: 'c' 'f' 'a';
+}
+.viewer.life .side {
+	display: none;
+}
+.viewer.life .cur {
+	height: auto;
+	min-height: 300px;
+	padding: 24px;
+	background: var(--surface);
+	border: 1px solid var(--line);
+	border-radius: var(--r);
+}
+.life-card {
+	display: grid;
+	justify-items: center;
+	gap: 12px;
+	text-align: center;
+}
+.life-label {
+	font-size: 0.9rem;
+	color: var(--muted);
+}
+.life-card code,
+.viewer.life .mini code {
+	font:
+		500 clamp(1.3rem, 3.5vw, 2.2rem)/1.35 ui-monospace,
+		SFMono-Regular,
+		Consolas,
+		monospace;
+	font-variant-numeric: tabular-nums;
+	overflow-wrap: anywhere;
+}
+.viewer.life .all {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+	gap: 8px;
+	max-height: 220px;
+	padding: 10px;
+	overflow-y: auto;
+	background: var(--surface);
+	border: 1px solid var(--line);
+	border-radius: 12px;
+}
+.viewer.life .mini {
+	width: 100%;
+	min-height: 70px;
+	padding: 8px;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+.viewer.life .mini code {
+	font-size: 0.95rem;
+}
+.viewer.life .mini .life-label {
+	font-size: 0.72rem;
+}
+.rrow.life-recall .pr,
+.res.life-result .pr {
+	flex: 0 0 170px;
+	min-width: 0;
+	text-align: left;
+}
+.rrow.life-recall .inp {
+	flex: 1 1 0;
+	min-width: 0;
+	flex-wrap: nowrap;
+}
+.rrow.life-recall .inp input {
+	flex: 1 1 0;
+	width: 100%;
+	min-width: 0;
+	max-width: none;
+}
+.life-result .v {
+	flex: 1 1 0;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.life-typed {
+	font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+	font-size: 1rem;
+	overflow-wrap: anywhere;
+}
+.life-empty {
+	color: var(--bad);
+}
+
+@media (max-width: 699px) {
+	.viewer.life .cur {
+		min-height: 230px;
+		padding: 16px;
+	}
+	.viewer.life .all {
+		grid-template-columns: minmax(0, 1fr);
+		max-height: 190px;
+	}
+	.rrow.life-recall,
+	.res.life-result {
+		gap: 8px;
+	}
+	.rrow.life-recall .pr,
+	.res.life-result .pr {
+		flex-basis: 120px;
+	}
+}

@@ -1,0 +1,68 @@
+.pimg {
+	display: block;
+	width: 100%;
+	aspect-ratio: 1;
+	object-fit: cover;
+	background: #fff;
+	border-radius: 8px;
+}
+.cur .pimg {
+	max-width: 220px;
+	max-height: 220px;
+	border: 4px solid #fff;
+	border-radius: 14px;
+}
+.mini .pimg {
+	width: 52px;
+}
+.viewer.images .mini {
+	padding: 0;
+	border-radius: 10px;
+}
+.viewer.images .side .mini {
+	width: 54px;
+}
+.viewer.images .mini .pimg {
+	width: 100%;
+	border-radius: 0;
+}
+.viewer.images .all .mini {
+	min-height: 0;
+	padding: 0;
+}
+.slots.images .slot,
+.palette.images .pal,
+.rgrid.images .rp {
+	aspect-ratio: 1;
+	min-height: 0;
+	padding: 0;
+	overflow: hidden;
+	border-radius: 12px;
+}
+.slots.images .slot img,
+.palette.images .pal img,
+.rgrid.images .rp img {
+	object-fit: cover;
+}
+.rgrid.images .rp {
+	border-width: 3px;
+}
+
+@media (max-width: 699px) {
+	.cur .pimg {
+		max-width: 190px;
+		max-height: 190px;
+	}
+}
+
+@media (max-width: 420px) {
+	.cur .pimg {
+		width: calc(var(--curh) - 16px);
+		max-width: 100%;
+		max-height: none;
+	}
+	.slots.images,
+	.palette.images {
+		grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+	}
+}

@@ -1,0 +1,32 @@
+.viewer.numbers .cur {
+	align-self: center;
+	height: 130px;
+	background: var(--surface2);
+	border: 1px solid var(--surface3);
+	border-radius: var(--r);
+	font-weight: 500;
+	font-size: 3.6rem;
+	font-variant-numeric: tabular-nums;
+}
+.viewer.numbers .mini {
+	width: 58px;
+	min-height: 46px;
+	padding: 5px 8px;
+}
+
+@media (max-width: 699px) {
+	.viewer.numbers .cur {
+		height: 110px;
+		font-size: 3.2rem;
+	}
+	.all.numbers {
+		grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+	}
+}
+
+@media (max-width: 420px) {
+	.viewer.numbers .cur {
+		height: clamp(88px, 16vh, 110px);
+		font-size: 3rem;
+	}
+}

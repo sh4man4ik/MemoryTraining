@@ -1,0 +1,42 @@
+.w {
+	min-width: 0;
+}
+.cur .w {
+	overflow-wrap: anywhere;
+}
+.viewer.words .cur {
+	align-self: center;
+	height: 130px;
+	background: var(--surface2);
+	border: 1px solid var(--surface3);
+	border-radius: var(--r);
+	font-weight: 500;
+	font-size: 2.4rem;
+}
+.mini .w {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.viewer.words .mini {
+	width: 112px;
+	min-height: 46px;
+	padding: 5px 8px;
+}
+
+@media (max-width: 699px) {
+	.viewer.words .cur {
+		height: 110px;
+		font-size: 2rem;
+	}
+	.all.words {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (max-width: 420px) {
+	.viewer.words .cur {
+		height: clamp(88px, 16vh, 110px);
+		font-size: 1.9rem;
+	}
+}

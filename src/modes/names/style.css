@@ -1,0 +1,101 @@
+.person {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 6px;
+	font-size: 1rem;
+}
+.person img {
+	width: 80px;
+	height: 80px;
+	object-fit: cover;
+	background: #fff;
+	border-radius: 12px;
+}
+.face {
+	width: 80px;
+	height: 80px;
+	object-fit: cover;
+	background: #fff;
+	border: 3px solid #fff;
+	border-radius: 14px;
+}
+.cur .person {
+	gap: 14px;
+	font-size: 1.5rem;
+	font-weight: 500;
+}
+.cur .person img {
+	width: 170px;
+	height: 170px;
+	border: 4px solid #fff;
+	border-radius: 18px;
+}
+.cur .person b {
+	padding: 4px 24px;
+	font-weight: 500;
+	line-height: 1.3;
+	background: var(--surface2);
+	border-radius: 999px;
+	overflow-wrap: anywhere;
+}
+.mini .person {
+	width: 100%;
+	min-width: 0;
+	gap: 2px;
+	font-size: 0.62rem;
+}
+.mini .person img {
+	width: 46px;
+	height: 46px;
+	border-radius: 6px;
+}
+.mini .person b {
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	-webkit-box-orient: vertical;
+	width: 100%;
+	overflow: hidden;
+	overflow-wrap: anywhere;
+	text-align: center;
+	line-height: 1.15;
+	font-size: inherit;
+	font-weight: 500;
+}
+.viewer.names .mini {
+	width: 74px;
+}
+
+@media (max-width: 699px) {
+	.cur .person {
+		gap: 10px;
+		font-size: 1.3rem;
+	}
+	.cur .person img {
+		width: 130px;
+		height: 130px;
+	}
+	.all.names {
+		grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+	}
+	.face {
+		width: 52px;
+		height: 52px;
+	}
+}
+
+@media (max-width: 420px) {
+	.cur .person {
+		gap: 8px;
+		font-size: 1.15rem;
+	}
+	.cur .person img {
+		width: calc(var(--curh) - 76px);
+		height: calc(var(--curh) - 76px);
+	}
+	.face {
+		width: 48px;
+		height: 48px;
+	}
+}

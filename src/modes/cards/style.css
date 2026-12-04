@@ -1,0 +1,60 @@
+.cimg {
+	display: block;
+	width: 100%;
+	max-width: 72px;
+	height: auto;
+	margin: 0 auto;
+}
+.cur .cimg {
+	max-width: 150px;
+	max-height: 220px;
+}
+.mini .cimg {
+	width: 44px;
+}
+.viewer.cards .mini {
+	padding: 0;
+	border-radius: 4.2% / 2.9%;
+}
+.viewer.cards .side .mini {
+	width: 46px;
+}
+.viewer.cards .mini .cimg {
+	width: 100%;
+	max-width: none;
+}
+.viewer.cards .all .mini {
+	min-height: 0;
+	padding: 0;
+}
+.slots.cards .slot,
+.palette.cards .pal,
+.rgrid.cards .rp {
+	aspect-ratio: 167 / 243;
+	min-height: 0;
+	padding: 0;
+	overflow: hidden;
+	border-radius: 4.2% / 2.9%;
+}
+.rgrid.cards .rp {
+	border-width: 3px;
+}
+
+@media (max-width: 699px) {
+	.cur .cimg {
+		max-width: 130px;
+		max-height: 195px;
+	}
+	.all.cards {
+		grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+	}
+}
+
+@media (max-width: 420px) {
+	.cur .cimg {
+		width: auto;
+		max-width: 100%;
+		height: calc(var(--curh) - 16px);
+		max-height: none;
+	}
+}

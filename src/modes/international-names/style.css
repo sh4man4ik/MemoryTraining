@@ -1,0 +1,9 @@
+.viewer.intl .mini {
+	width: 74px;
+}
+
+@media (max-width: 699px) {
+	.all.intl {
+		grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+	}
+}

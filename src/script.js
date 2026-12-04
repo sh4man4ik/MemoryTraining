@@ -1,141 +1,16 @@
 import * as F from "https://cdn.jsdelivr.net/npm/@faker-js/faker@8.4.1/+esm";
+import { createModes } from "./modes/index.js";
+import { norm } from "./modes/shared.js";
+import { lifeContentHtml, lifeMemoryHtml, lifeRecallPromptHtml, lifeResult } from "./modes/life/index.js";
 
-const fakerEN = F.fakerEN;
 const $ = (s) => document.querySelector(s);
 const rnd = (n) => Math.floor(Math.random() * n);
-const shuffle = (a) => {
-	a = [...a];
-	for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1);[a[i], a[j]] = [a[j], a[i]]; }
-	return a;
-};
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { return; } };
-const norm = (s) =>
-	String(s).toLowerCase().replace(/ł/g, "l").replace(/ı/g, "i").replace(/ø/g, "o").replace(/đ/g, "d").replace(/ß/g, "ss").replace(/æ/g, "ae")
-		.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zа-яё0-9]/g, "");
+const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const icons = () => window.lucide?.createIcons();
 
-const SUITS = ["spades", "hearts", "diamonds", "clubs"];
-const RANKS = ["ace", "2", "3", "4", "5", "6", "7", "8", "9", "10", "jack", "queen", "king"];
-const CARD_URL = "https://cdn.jsdelivr.net/gh/hayeah/playing-cards-assets@master/svg-cards/";
-const cardHtml = (r, s) => `<img class="cimg" src="${CARD_URL}${r}_of_${s}.svg" alt="${r} of ${s}" />`;
-
-const PHOTO_IDS = Array.from({ length: 90 }, (_, i) => i + 10).filter((i) => i !== 86 && i !== 97).slice(0, 80);
-const photoHtml = (id) => `<img class="pimg" src="https://picsum.photos/id/${id}/300/300" alt="" />`;
-
-const INTL = ["fakerDE", "fakerFR", "fakerES", "fakerIT", "fakerPL", "fakerTR", "fakerPT_BR", "fakerNL", "fakerSV", "fakerCS_CZ"].map((k) => F[k]).filter(Boolean);
-const PORTRAITS = [...Array.from({ length: 100 }, (_, i) => ["men", i]), ...Array.from({ length: 100 }, (_, i) => ["women", i])];
-const portrait = (g, i) => `https://randomuser.me/api/portraits/${g}/${i}.jpg`;
-
-function people(n, pickFaker) {
-	const items = [], seen = new Set(), faces = shuffle(PORTRAITS);
-	while (items.length < n) {
-		const [g, i] = faces[items.length];
-		const f = pickFaker();
-		const a = f.person.firstName(g === "men" ? "male" : "female");
-		if (seen.has(norm(a))) continue;
-		seen.add(norm(a));
-		items.push({
-			html: `<div class="person"><img src="${portrait(g, i)}" alt="" /><b>${a}</b></div>`,
-			prompt: `<img class="face" src="${portrait(g, i)}" alt="" />`,
-			ans: [a], ph: ["Name"],
-		});
-	}
-	return { kind: "type", items };
-}
-
-const MODES = [
-	{
-		id: "cards", t: "Cards", i: "spade", c: "#e5484d", max: 52, def: 10,
-		gen: (n) => {
-			const pool = [];
-			SUITS.forEach((s) => RANKS.forEach((r) => pool.push({ html: cardHtml(r, s) })));
-			return { kind: "pick", pool, items: shuffle(pool.map((_, i) => i)).slice(0, n).map((id) => ({ id, html: pool[id].html })) };
-		}
-	},
-	{
-		id: "images", t: "Images", i: "image", c: "#f08c00", max: PHOTO_IDS.length, def: 10,
-		gen: (n) => {
-			const chosen = shuffle(PHOTO_IDS).slice(0, n);
-			const pool = shuffle(chosen).map((id) => ({ pid: id, html: photoHtml(id) }));
-			return { kind: "pick", pool, items: chosen.map((id) => ({ id: pool.findIndex((p) => p.pid === id), html: photoHtml(id) })) };
-		}
-	},
-	{ id: "names", t: "Names", i: "user", c: "#2f9e44", max: 50, def: 10, gen: (n) => people(n, () => fakerEN) },
-	{ id: "intl", t: "International names", i: "globe", c: "#0c9aa6", max: 50, def: 10, gen: (n) => people(n, () => INTL[rnd(INTL.length)]) },
-	{
-		id: "numbers", t: "Numbers", i: "hash", c: "#3b82f6", max: 200, def: 10,
-		gen: (n) => {
-			const digits = Array.from({ length: n }, () => rnd(10)).join("");
-			const items = [];
-			for (let i = 0; i < n; i += 2) {
-				const v = digits.slice(i, i + 2);
-				items.push({ html: `<b>${v}</b>`, prompt: "", ans: [v], ph: [v.length === 2 ? "00" : "0"], num: v.length });
-			}
-			return { kind: "type", items };
-		}
-	},
-	{
-		id: "words", t: "Words", i: "type", c: "#8b5cf6", max: 100, def: 10,
-		gen: (n) => {
-			const set = new Set();
-			while (set.size < n) { const w = fakerEN.word.noun().toLowerCase(); if (w.length >= 3 && w.length <= 10 && /^[a-z]+$/.test(w)) set.add(w); }
-			return { kind: "type", items: [...set].map((w) => ({ html: `<span class="w">${w}</span>`, prompt: "", ans: [w], ph: ["word"] })) };
-		}
-	},
-	{
-		id: "mixed", t: "Training", i: "shuffle", c: "#ec4899", max: 50, def: 20,
-		gen: (n) => {
-			const types = ["cards", "images", "names", "intl", "numbers", "words"];
-			const seen = new Map(types.map((id) => [id, new Set()]));
-			const items = [];
-			while (items.length < n) {
-				const type = types[rnd(types.length)];
-				const mode = MODES.find((m) => m.id === type);
-				let generated;
-				if (type === "numbers") generated = mode.gen(2);
-				else generated = mode.gen(1);
-				const source = generated.items[0];
-				const key = type === "numbers" ? source.ans?.[0]
-					: type === "cards" || type === "images" ? source.html
-						: norm(source.ans?.[0] || source.html);
-				if (seen.get(type).has(key)) continue;
-				seen.get(type).add(key);
-				items.push({
-					type,
-					html: source.html,
-					kind: generated.kind,
-					prompt: source.prompt,
-					ans: source.ans,
-					ph: source.ph,
-					num: source.num,
-					id: source.id,
-					pool: generated.pool,
-				});
-			}
-			const imageItems = items.filter((it) => it.type === "images");
-			if (imageItems.length) {
-				const imagePool = shuffle(imageItems).map((it) => ({ id: it.id, pid: it.id, html: it.html }));
-				imageItems.forEach((it) => {
-					it.pool = imagePool;
-					it.id = imagePool.findIndex((p) => p.html === it.html);
-				});
-			}
-			return { kind: "mixed", items };
-		}
-	},
-];
-
-const DESC = {
-	cards: "Memorize playing cards.",
-	images: "Memorize random images.",
-	names: "Memorize people's names.",
-	intl: "Memorize international names.",
-	numbers: "Memorize random digits shown in pairs.",
-	words: "Memorize random words.",
-	mixed: "Create associations between randomly changing cards, images, names, digits, and words.",
-};
-const UNIT = { cards: "Cards", images: "Images", names: "Names", intl: "Names", numbers: "Digits", words: "Words", mixed: "Items" };
+const MODES = createModes(F, rnd);
 const DEFAULT_TIMES = { prep: 10, mem: 90, rec: 60, interval: 10 };
 const clampInt = (v, min, max, d) => {
 	const n = parseInt(v);
@@ -158,7 +33,7 @@ const TIME_FIELDS = [
 ];
 
 function renderMenu() {
-	$("#menu").innerHTML = MODES.map((m) => `<button class="tile" style="--c:${m.c}" data-id="${m.id}"><span class="ico"><span class="wm"><i data-lucide="${m.i}"></i></span><i data-lucide="${m.i}"></i></span><b>${m.t}</b><small>${DESC[m.id]}</small>${m.id === "mixed" ? "" : recFoot(m.id)}</button>`).join("");
+	$("#menu").innerHTML = MODES.map((m) => `<button class="tile" style="--c:${m.c}" data-id="${m.id}"><span class="ico"><span class="wm"><i data-lucide="${m.i}"></i></span><i data-lucide="${m.i}"></i></span><b>${m.t}</b><small>${m.desc}</small>${m.id === "mixed" ? "" : recFoot(m.id)}</button>`).join("");
 	icons();
 }
 $("#menu").onclick = (e) => { const b = e.target.closest(".tile"); if (b) openSetup(MODES.find((m) => m.id === b.dataset.id)); };
@@ -173,7 +48,7 @@ function showView(v) {
 
 const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-const REC_UNIT = { cards: ["card", "cards"], images: ["image", "images"], names: ["name", "names"], intl: ["name", "names"], numbers: ["digit", "digits"], words: ["word", "words"], mixed: ["item", "items"] };
+const REC_UNIT = Object.fromEntries(MODES.map((mode) => [mode.id, mode.recordUnit]));
 const dur = (s) => (s < 60 ? `${s} sec` : fmt(s));
 const getRecord = (id) => {
 	const r = load("mt_record_" + id, null);
@@ -202,13 +77,13 @@ function openSetup(m) {
 	const count = st.n;
 	const el = $("#setup");
 	el.innerHTML = `<div class="panel setup" style="--c:${m.c}">
-		<div class="hero"><span class="ico"><i data-lucide="${m.i}"></i></span><div><h2>${m.t}</h2><p>${DESC[m.id]}</p>${m.id === "mixed" ? "" : recChip(m.id)}</div></div>
+		<div class="hero"><span class="ico"><i data-lucide="${m.i}"></i></span><div><h2>${m.t}</h2><p>${m.desc}</p>${m.id === "mixed" ? "" : recChip(m.id)}</div></div>
 		${m.id === "mixed"
 			? `<div class="srow"><div><b>Preparation time</b><small>Rest before the first item</small></div>
 				${ctl('data-t="prep"', st.prep, STEP.prep, 0, 3600, "seconds")}</div>
 				<div class="srow"><div><b>Item interval</b><small>Time each item stays on screen</small></div>
 				${ctl('data-t="interval"', st.interval, 1, 1, 3600, "seconds")}</div>`
-			: `<div class="srow"><div><b>${UNIT[m.id]} to memorize</b><small>Up to ${m.max}${m.id === "numbers" ? ", shown in pairs" : ""}</small></div>
+			: `<div class="srow"><div><b>${m.unit} to memorize</b><small>Up to ${m.max}${m.id === "numbers" ? ", shown in pairs" : ""}</small></div>
 				${ctl('id="n"', count, 1, 1, m.max)}</div>
 				${TIME_FIELDS.map(([k, l, h]) => `<div class="srow"><div><b>${l}</b><small>${h}</small></div>
 				${ctl(`data-t="${k}"`, st[k], STEP[k], 0, 3600, "seconds")}</div>`).join("")}`}
@@ -296,10 +171,10 @@ document.addEventListener("keydown", (e) => {
 
 function drawViewer() {
 	const { items } = G.data, i = G.idx, id = G.m.id, n = items.length;
-	const mini = (it, j, on) => `<button class="mini${on ? " on" : ""}" data-j="${j}">${it.html}</button>`;
+	const mini = (it, j, on) => `<button class="mini${on ? " on" : ""}" data-j="${j}">${id === "life" ? lifeContentHtml(it) : it.html}</button>`;
 	$("#body").innerHTML = `<div class="viewer ${id}">
 		<div class="side l">${items.slice(0, i).map((it, j) => mini(it, j)).join("")}</div>
-		<div class="cur">${items[i].html}</div>
+		<div class="cur">${id === "life" ? lifeMemoryHtml(items[i]) : items[i].html}</div>
 		<div class="side r">${items.slice(i + 1).map((it, k) => mini(it, i + 1 + k)).join("")}</div>
 		<div class="foot">
 			<div class="count">${i + 1} / ${n}</div>
@@ -461,7 +336,7 @@ function drawRecall() {
 			drawRecall();
 		};
 	} else {
-		body.innerHTML = d.items.map((it, i) => `<div class="rrow"><div class="pr">${it.prompt || i + 1}</div><div class="inp">${it.ans.map((_, j) =>
+		body.innerHTML = d.items.map((it, i) => `<div class="rrow${G.m.id === "life" ? " life-recall" : ""}"><div class="pr">${G.m.id === "life" ? lifeRecallPromptHtml(it) : it.prompt || i + 1}</div><div class="inp">${it.ans.map((_, j) =>
 			`<input data-i="${i}" data-j="${j}" placeholder="${it.ph[j]}" autocomplete="off" autocapitalize="off" ${it.num ? `inputmode="numeric" pattern="[0-9]*" enterkeyhint="next" maxlength="${it.num}"` : ""} />`).join("")}</div></div>`).join("");
 		body.onkeydown = (e) => {
 			const all = [...body.querySelectorAll("input")], k = all.indexOf(e.target);
@@ -526,6 +401,15 @@ function results() {
 		oks = cells.map((c) => c.ok);
 		good = oks.filter(Boolean).length;
 		list = `<div class="rgrid ${m.id}">${cells.map((c) => c.h).join("")}</div>`;
+	} else if (m.id === "life") {
+		const rows = d.items.map((it, i) => {
+			const answer = G.typed?.[i]?.[0] || "";
+			const result = lifeResult(it, answer);
+			return { ok: result.correct, h: result.html };
+		});
+		oks = rows.map((r) => r.ok);
+		good = oks.filter(Boolean).length;
+		list = rows.map((r) => r.h).join("");
 	} else {
 		const rows = d.items.map((it, i) => {
 			const a = G.typed?.[i] || [], ok = it.ans.every((x, j) => norm(x) === norm(a[j] || ""));
